@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — Replayable Duel Arena for Autonomous Bots</title>
+<style>
+  :root{
+    --bg:#070b16; --panel:#0e1628; --panel2:#121e36; --line:#22345c;
+    --text:#e8eefc; --muted:#93a5c9; --accent:#38e1c6; --accent2:#ffb454;
+    --danger:#ff5d73; --good:#52e39a; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%,rgba(56,225,198,.16),transparent 60%),
+      radial-gradient(800px 500px at 90% 0%,rgba(255,180,84,.12),transparent 55%),
+      var(--bg);
+    color:var(--text); min-height:100vh;
+  }
+  header{padding:28px 24px 8px;max-width:1280px;margin:0 auto}
+  h1{margin:0;font-size:clamp(28px,4vw,44px);letter-spacing:.5px}
+  h1 .grad{background:linear-gradient(90deg,var(--accent),#6ea8ff,var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);margin:8px 0 0;max-width:760px;line-height:1.55}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .badge{border:1px solid var(--line);background:rgba(18,30,54,.7);color:var(--muted);
+    padding:5px 11px;border-radius:999px;font-size:12.5px}
+  .badge b{color:var(--accent);font-weight:650}
+  main{max-width:1280px;margin:0 auto;padding:18px 24px 40px;
+    display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px}
+  @media(max-width:920px){main{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px;
+    box-shadow:0 18px 40px rgba(0,0,0,.35)}
+  .card h2{margin:0 0 12px;font-size:17px;letter-spacing:.3px}
+  .card h2 .sub{color:var(--muted);font-size:12.5px;font-weight:400;margin-left:8px}
+  canvas#arena{width:100%;height:auto;display:block;border-radius:12px;
+    background:#0a1224;border:1px solid var(--line)}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+  button,select,input[type=number]{
+    background:#16244a;color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:8px 13px;font-size:14px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:linear-gradient(90deg,#0f766e,#0e7490);border-color:transparent;font-weight:650}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=number]{cursor:auto}
+  label{font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+  input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+  .tickread{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;min-width:118px}
+  .result{margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(56,225,198,.07);font-size:14px;line-height:1.5;display:none}
+  .result.show{display:block}
+  .result code{color:var(--accent);word-break:break-all}
+  .stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .botrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(34,52,92,.7)}
+  .botrow:last-child{border-bottom:none}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+  .botrow .name{font-weight:650}
+  .botrow .desc{color:var(--muted);font-size:12.5px;line-height:1.45}
+  .hpbar{height:8px;background:#0a1224;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:5px}
+  .hpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--good),var(--accent));transition:width .15s}
+  .hpnum{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+  .presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media(max-width:520px){.presets{grid-template-columns:1fr}}
+  .preset{text-align:left;padding:10px 12px;line-height:1.4}
+  .preset b{display:block;font-size:13.5px}
+  .preset span{color:var(--muted);font-size:12px}
+  .preset.active{border-color:var(--accent);background:rgba(56,225,198,.1)}
+  textarea{width:100%;min-height:168px;resize:vertical;background:#08101f;color:#c9f7ec;
+    border:1px solid var(--line);border-radius:12px;padding:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.55}
+  .note{color:var(--muted);font-size:12.5px;line-height:1.6}
+  .error{color:var(--danger);font-size:13px;white-space:pre-wrap;word-break:break-word}
+  .ok{color:var(--good);font-size:13px}
+  .bracket{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  @media(max-width:640px){.bracket{grid-template-columns:1fr}}
+  .round h3{margin:0 0 8px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .match{border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:8px;background:rgba(10,18,36,.55);font-size:13.5px;line-height:1.65}
+  .match .win{color:var(--accent);font-weight:700}
+  .match .lose{color:var(--muted)}
+  .champion{margin-top:6px;font-size:15px}
+  .champion b{color:var(--accent2)}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 34px;color:var(--muted);font-size:13px;line-height:1.7}
+  .kbd{background:#16244a;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 <span class="grad">BotArena</span></h1>
+  <p class="tagline">A replayable duel arena for autonomous bots. Four built-in strategies,
+  sixteen preset matches, a deterministic engine — the same seed always produces the
+  byte-identical result — plus paste-your-own bots and a single-elimination tournament.</p>
+  <div class="badges">
+    <span class="badge"><b>Deterministic</b> seeded engine</span>
+    <span class="badge"><b>16</b> preset matches</span>
+    <span class="badge"><b>4</b> built-in strategies</span>
+    <span class="badge"><b>Tick-by-tick</b> replay</span>
+    <span class="badge"><b>Sandboxed</b> custom bots</span>
+    <span class="badge"><b>Zero</b> dependencies</span>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-label="Arena">
+    <h2>Arena <span class="sub" id="matchTitle">pick a preset or build your own duel</span></h2>
+    <canvas id="arena" width="960" height="640"></canvas>
+
+    <div class="controls" aria-label="Replay controls">
+      <button id="btnPlay" class="primary">▶ Play</button>
+      <button id="btnStepBack" title="Previous tick">⏮ Step −1</button>
+      <button id="btnStep" title="Next tick">Step +1 ⏭</button>
+      <button id="btnRestart" title="Back to tick 0">↺ Restart</button>
+      <label>Speed
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Scrub replay tick">
+      <span class="tickread" id="tickRead">tick 0 / 0</span>
+    </div>
+
+    <div class="controls" aria-label="Custom duel">
+      <label>Bot A <select id="selA"></select></label>
+      <label>Bot B <select id="selB"></select></label>
+      <label>Seed <input type="number" id="seed" value="42" min="0" step="1" style="width:96px"></label>
+      <button id="btnDuel" class="primary">⚔ Run duel</button>
+      <button id="btnVerify" title="Re-run the same seed and compare hashes">✓ Verify determinism</button>
+    </div>
+
+    <div class="result" id="result" role="status"></div>
+    <p class="note">Keyboard: <span class="kbd">Space</span> play/pause ·
+      <span class="kbd">←</span>/<span class="kbd">→</span> step one tick ·
+      <span class="kbd">R</span> restart replay.</p>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-label="Combatants">
+      <h2>Combatants <span class="sub">live HP during replay</span></h2>
+      <div id="combatants"></div>
+    </section>
+
+    <section class="card" aria-label="Preset matches">
+      <h2>Preset matches <span class="sub">16 seeded duels — click to load &amp; replay</span></h2>
+      <div class="presets" id="presets"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="Custom bot">
+    <h2>Custom bot <span class="sub">paste JavaScript, run it in the sandbox</span></h2>
+    <p class="note">Your code is the body of <code>decide(me, enemies, arena)</code>.
+      <code>me</code> / <code>enemies</code> are frozen snapshots
+      (<code>x, y, hp, energy, cooldown, angle</code>); <code>arena</code> is
+      <code>{width, height, tick, maxTicks}</code>. Return
+      <code>{move: -1..1, turn: -1..1, fire: true/false}</code>.
+      Globals such as <code>window</code>, <code>document</code> and <code>fetch</code>
+      are shadowed, inputs are deep-frozen, output is clamped, and a throwing or
+      over-budget bot simply idles that tick. (Simplified in-page sandbox — see README for limits.)</p>
+    <textarea id="customCode" spellcheck="false">// Orbit the nearest enemy and fire when roughly aligned.
+const e = enemies[0];
+if (!e) return { move: 0, turn: 0, fire: false };
+const dx = e.x - me.x, dy = e.y - me.y;
+const dist = Math.hypot(dx, dy);
+const want = Math.atan2(dy, dx);
+let diff = want - me.angle;
+while (diff > Math.PI) diff -= 2 * Math.PI;
+while (diff < -Math.PI) diff += 2 * Math.PI;
+return {
+  move: dist > 170 ? 1 : (dist < 110 ? -0.6 : 0.25),
+  turn: Math.max(-1, Math.min(1, diff * 2.2)),
+  fire: Math.abs(diff) < 0.12 && dist < 340
+};</textarea>
+    <div class="controls">
+      <label>Opponent <select id="selCustomOpp"></select></label>
+      <label>Seed <input type="number" id="customSeed" value="7" min="0" step="1" style="width:84px"></label>
+      <button id="btnCustom" class="primary">🧪 Run custom bot</button>
+    </div>
+    <p id="customStatus" class="note"></p>
+  </section>
+
+  <section class="card" aria-label="Tournament">
+    <h2>Tournament <span class="sub">8 entrants · single elimination · seeded</span></h2>
+    <div class="controls" style="margin:0 0 12px">
+      <label>Tournament seed <input type="number" id="tourneySeed" value="2026" min="0" step="1" style="width:104px"></label>
+      <button id="btnTourney" class="primary">🏆 Run tournament</button>
+      <span class="note">Click any finished match to replay it in the arena.</span>
+    </div>
+    <div class="bracket" id="bracket">
+      <p class="note">No tournament yet — press “Run tournament”. The four strategies
+      enter twice each (as Alpha/Beta variants with different seeds), so every
+      bracket is fully reproducible from its seed.</p>
+    </div>
+    <p class="champion" id="champion"></p>
+  </section>
+</main>
+
+<footer>
+  BotArena is a single self-contained <code>index.html</code>: no build step, no network
+  requests, no dependencies. Engine API for automation:
+  <code>window.BotArena.runMatch(seed, [botIdA, botIdB])</code> returns
+  <code>{winner, ticks, hash, frames, …}</code>;
+  <code>BotArena.PRESETS</code> lists the preset matches;
+  <code>BotArena.runTournament(seed)</code> returns the full bracket.
+</footer>
+
+<script>
+'use strict';
+/* ================================================================
+   BotArena engine — pure, deterministic, DOM-free.
+   Same seed + same bots => byte-identical result JSON and hash.
+   ================================================================ */
+const ARENA = { width: 960, height: 640, maxTicks: 900 };
+const BOT_RADIUS = 16, BULLET_SPEED = 8.5, BULLET_DAMAGE = 11;
+const MAX_SPEED = 3.1, TURN_RATE = 0.075, FIRE_COOLDOWN = 14, FIRE_COST = 10;
+
+/** mulberry32: tiny fast seeded PRNG (deterministic across engines). */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** FNV-1a hash of a string -> 8-char hex. Used as the result fingerprint. */
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+function angleDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+function aimDiff(me, e, leadFactor) {
+  const dist = Math.hypot(e.x - me.x, e.y - me.y);
+  const lead = clamp(dist / BULLET_SPEED, 0, 40) * leadFactor;
+  const tx = e.x + Math.cos(e.angle) * lead, ty = e.y + Math.sin(e.angle) * lead;
+  return angleDiff(Math.atan2(ty - me.y, tx - me.x), me.angle);
+}
+const r3 = n => Math.round(n * 1000) / 1000; // stable rounding for snapshots
+
+/* ---------------- Built-in strategies ----------------
+   decide(me, enemies, arena, rng) -> {move, turn, fire}
+   me/enemies: {id,name,x,y,angle,hp,energy,cooldown}
+   rng is the match PRNG: strategies must use it (never Math.random)
+   so a match stays reproducible. */
+const STRATEGIES = {
+  hunter: {
+    name: 'Hunter', color: '#38e1c6',
+    desc: 'Aggressive chaser. Closes distance fast and fires on the move.',
+    decide(me, enemies) {
+      const e = enemies[0]; if (!e) return { move: 0, turn: 0, fire: false };
+      const dx = e.x - me.x, dy = e.y - me.y, dist = Math.hypot(dx, dy);
+      const diff = aimDiff(me, e, 2.2);
+      return {
+        move: dist > 150 ? 1 : (dist < 80 ? -0.55 : 0.1),
+        turn: clamp(diff * 2.6, -1, 1),
+        fire: Math.abs(diff) < 0.18 && dist < 400
+      };
+    }
+  },
+  sniper: {
+    name: 'Sniper', color: '#ffb454',
+    desc: 'Keeps long range, strafes slowly, fires only on a clean line.',
+    decide(me, enemies, arena, rng) {
+      const e = enemies[0]; if (!e) return { move: 0, turn: 0, fire: false };
+      const dx = e.x - me.x, dy = e.y - me.y, dist = Math.hypot(dx, dy);
+      const diff = angleDiff(Math.atan2(dy, dx), me.angle);
+      // Lead the target slightly using its heading.
+      const lead = clamp(dist / BULLET_SPEED, 0, 40);
+      const tx = e.x + Math.cos(e.angle) * lead * 1.4;
+      const ty = e.y + Math.sin(e.angle) * lead * 1.4;
+      const aimDiff = angleDiff(Math.atan2(ty - me.y, tx - me.x), me.angle);
+      let move = 0;
+      if (dist < 260) move = -0.85; else if (dist > 430) move = 0.7;
+      return {
+        move,
+        turn: clamp(aimDiff * 2.4 + (rng() - 0.5) * 0.05, -1, 1),
+        fire: Math.abs(aimDiff) < 0.045 && dist < 560 && me.cooldown === 0
+      };
+    }
+  },
+  guardian: {
+    name: 'Guardian', color: '#6ea8ff',
+    desc: 'Holds the centre, orbits at mid range, punishes close approaches.',
+    decide(me, enemies, arena) {
+      const e = enemies[0];
+      const cx = arena.width / 2, cy = arena.height / 2;
+      if (!e) return { move: 0, turn: 0, fire: false };
+      const dx = e.x - me.x, dy = e.y - me.y, dist = Math.hypot(dx, dy);
+      const diff = aimDiff(me, e, 1.8);
+      const toCentre = Math.hypot(cx - me.x, cy - me.y);
+      // Blend: face the enemy, drift back toward the centre when pushed out.
+      let move = dist < 150 ? -0.7 : (dist > 300 ? 0.55 : 0.15);
+      if (toCentre > 300 && dist > 180) move = 0.8;
+      return {
+        move,
+        turn: clamp(diff * 2.2, -1, 1),
+        fire: Math.abs(diff) < 0.1 && dist < 330
+      };
+    }
+  },
+  trickster: {
+    name: 'Trickster', color: '#ff5d9e',
+    desc: 'Erratic jukes and feints (seeded), burst fire at point blank.',
+    decide(me, enemies, arena, rng) {
+      const e = enemies[0]; if (!e) return { move: 0, turn: 0, fire: false };
+      const dx = e.x - me.x, dy = e.y - me.y, dist = Math.hypot(dx, dy);
+      const diff = aimDiff(me, e, 2.0);
+      const juke = Math.sin(arena.tick / 17 + me.seedPhase) * 0.45;
+      return {
+        move: dist > 130 ? 1 : (rng() < 0.06 ? -1 : 0.45),
+        turn: clamp(diff * 2.7 + juke, -1, 1),
+        fire: Math.abs(diff) < 0.25 && dist < 310
+      };
+    }
+  }
+};
+const BUILTIN_IDS = Object.keys(STRATEGIES);
+
+/* ---------------- Custom-bot sandbox ----------------
+   Simplified in-page sandbox (see README for honest limits):
+   - user code becomes the body of decide(me, enemies, arena)
+   - dangerous globals are shadowed with undefined parameters
+   - inputs are deep-frozen snapshots, so bots cannot mutate the engine
+   - returned actions are validated and clamped
+   - a throwing bot idles; a per-call time budget is measured and
+     over-budget bots are benched for the rest of the match
+     (a truly infinite loop cannot be interrupted on the main thread) */
+const SANDBOX_BUDGET_MS = 8;
+function deepFreeze(o) {
+  if (o && typeof o === 'object') {
+    for (const k of Object.keys(o)) deepFreeze(o[k]);
+    Object.freeze(o);
+  }
+  return o;
+}
+function compileCustomBot(code) {
+  if (typeof code !== 'string' || !code.trim()) throw new Error('Custom bot code is empty.');
+  if (code.length > 20000) throw new Error('Custom bot code is too long (max 20000 chars).');
+  // Shadowed names become undefined inside the bot. 'use strict' also
+  // blocks `this`-based escapes in the generated function.
+  const factory = new Function(
+    'window', 'document', 'globalThis', 'self', 'fetch', 'XMLHttpRequest',
+    'localStorage', 'sessionStorage', 'navigator', 'location',
+    'Function', 'setTimeout', 'setInterval', 'importScripts', 'Worker',
+    '"use strict"; return function decide(me, enemies, arena) {\n' + code + '\n};'
+  );
+  const decide = factory(undefined, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined, undefined);
+  if (typeof decide !== 'function') throw new Error('Custom bot did not produce a function.');
+  return decide;
+}
+function sanitizeAction(raw) {
+  if (!raw || typeof raw !== 'object') return { move: 0, turn: 0, fire: false };
+  const num = v => (typeof v === 'number' && Number.isFinite(v)) ? clamp(v, -1, 1) : 0;
+  return { move: num(raw.move), turn: num(raw.turn), fire: raw.fire === true };
+}
+
+/* ---------------- Match engine ----------------
+   botSpec: 'hunter' | {id, name, color, decide, custom?}
+   Returns {seed, bots, winner, winnerName, ticks, reason, hash,
+            finalHp, frames} where frames[t] is a render snapshot.
+   The hash covers seed, bots, winner, ticks and final state, so two
+   runs of the same match must produce the identical hash. */
+function resolveBot(spec, index) {
+  if (typeof spec === 'string') {
+    const s = STRATEGIES[spec];
+    if (!s) throw new Error('Unknown bot: ' + spec);
+    return { id: spec, name: s.name, color: s.color, decide: s.decide, custom: false };
+  }
+  return {
+    id: spec.id || ('custom' + index),
+    name: spec.name || 'Custom Bot',
+    color: spec.color || '#c792ff',
+    decide: spec.decide,
+    custom: !!spec.custom
+  };
+}
+function snapshot(bots, bullets, tick) {
+  return {
+    tick,
+    bots: bots.map(b => ({
+      id: b.id, name: b.name, color: b.color,
+      x: r3(b.x), y: r3(b.y), angle: r3(b.angle),
+      hp: Math.max(0, Math.round(b.hp)), energy: Math.round(b.energy),
+      alive: b.hp > 0
+    })),
+    bullets: bullets.map(bl => ({ x: r3(bl.x), y: r3(bl.y), owner: bl.owner }))
+  };
+}
+function runMatch(seed, botSpecs, opts) {
+  opts = opts || {};
+  const maxTicks = opts.maxTicks || ARENA.maxTicks;
+  const rng = mulberry32((seed >>> 0) || 1);
+  const specs = botSpecs.map(resolveBot);
+  // Deterministic spawn: opposite sides, seeded vertical jitter.
+  const bots = specs.map((s, i) => {
+    const side = i % 2 === 0 ? 0 : 1;
+    return {
+      ...s, index: i,
+      x: side === 0 ? 130 : ARENA.width - 130,
+      y: ARENA.height / 2 + (rng() - 0.5) * 260,
+      angle: (side === 0 ? 0 : Math.PI) + (rng() - 0.5) * 0.35,
+      hp: 100, energy: 100, cooldown: 0,
+      seedPhase: rng() * Math.PI * 2,
+      benched: false, errors: 0, shots: 0, hits: 0
+    };
+  });
+  let bullets = [];
+  const frames = [snapshot(bots, bullets, 0)];
+  let winner = null, reason = 'timeout', tick = 0;
+
+  for (tick = 1; tick <= maxTicks; tick++) {
+    const arenaView = { width: ARENA.width, height: ARENA.height, tick, maxTicks };
+    // 1) Decide + move (in fixed bot order => deterministic).
+    for (const bot of bots) {
+      if (bot.hp <= 0) continue;
+      const enemies = bots.filter(b => b !== bot && b.hp > 0);
+      const view = b => ({
+        id: b.id, name: b.name, x: r3(b.x), y: r3(b.y), angle: r3(b.angle),
+        hp: Math.round(b.hp), energy: Math.round(b.energy),
+        cooldown: b.cooldown, seedPhase: b.seedPhase
+      });
+      let action = { move: 0, turn: 0, fire: false };
+      if (!bot.benched) {
+        try {
+          const meView = bot.custom ? deepFreeze(view(bot)) : view(bot);
+          const foeViews = bot.custom ? deepFreeze(enemies.map(view)) : enemies.map(view);
+          const aView = bot.custom ? deepFreeze({ ...arenaView }) : arenaView;
+          const t0 = bot.custom && typeof performance !== 'undefined' ? performance.now() : 0;
+          action = sanitizeAction(bot.decide(meView, foeViews, aView, rng));
+          if (bot.custom && t0 && performance.now() - t0 > SANDBOX_BUDGET_MS) {
+            bot.benched = true; bot.errors++;
+            action = { move: 0, turn: 0, fire: false };
+          }
+        } catch (err) {
+          bot.errors++;
+          if (bot.errors >= 5) bot.benched = true;
+          action = { move: 0, turn: 0, fire: false };
+        }
+      }
+      bot.angle += action.turn * TURN_RATE;
+      bot.x = clamp(bot.x + Math.cos(bot.angle) * action.move * MAX_SPEED,
+        BOT_RADIUS, ARENA.width - BOT_RADIUS);
+      bot.y = clamp(bot.y + Math.sin(bot.angle) * action.move * MAX_SPEED,
+        BOT_RADIUS, ARENA.height - BOT_RADIUS);
+      bot.energy = clamp(bot.energy + 2.4, 0, 100);
+      if (bot.cooldown > 0) bot.cooldown--;
+      if (action.fire && bot.cooldown === 0 && bot.energy >= FIRE_COST) {
+        bot.cooldown = FIRE_COOLDOWN;
+        bot.energy -= FIRE_COST;
+        bot.shots++;
+        bullets.push({
+          x: bot.x + Math.cos(bot.angle) * (BOT_RADIUS + 4),
+          y: bot.y + Math.sin(bot.angle) * (BOT_RADIUS + 4),
+          vx: Math.cos(bot.angle) * BULLET_SPEED,
+          vy: Math.sin(bot.angle) * BULLET_SPEED,
+          owner: bot.index, life: 90
+        });
+      }
+    }
+    // 2) Bullets fly + collide (fixed order).
+    const nextBullets = [];
+    for (const bl of bullets) {
+      bl.x += bl.vx; bl.y += bl.vy; bl.life--;
+      if (bl.life <= 0 || bl.x < 0 || bl.x > ARENA.width || bl.y < 0 || bl.y > ARENA.height) continue;
+      let consumed = false;
+      for (const bot of bots) {
+        if (bot.index === bl.owner || bot.hp <= 0) continue;
+        if (Math.hypot(bot.x - bl.x, bot.y - bl.y) <= BOT_RADIUS + 3) {
+          bot.hp -= BULLET_DAMAGE;
+          bots[bl.owner].hits++;
+          consumed = true;
+          break;
+        }
+      }
+      if (!consumed) nextBullets.push(bl);
+    }
+    bullets = nextBullets;
+    frames.push(snapshot(bots, bullets, tick));
+    // 3) End conditions.
+    const alive = bots.filter(b => b.hp > 0);
+    if (alive.length <= 1) {
+      winner = alive.length === 1 ? alive[0] : null;
+      reason = alive.length === 1 ? 'knockout' : 'double-ko';
+      break;
+    }
+  }
+  if (!winner && reason === 'timeout') {
+    // Timeout: higher remaining HP wins; exact tie is a draw.
+    const sorted = [...bots].sort((a, b) => b.hp - a.hp);
+    if (sorted[0].hp !== sorted[1].hp) { winner = sorted[0]; reason = 'timeout-hp'; }
+    else reason = 'draw';
+  }
+  const ticksRun = Math.min(tick, maxTicks);
+  const finalState = bots.map(b => ({
+    id: b.id, name: b.name, hp: Math.max(0, Math.round(b.hp)),
+    x: r3(b.x), y: r3(b.y), shots: b.shots, hits: b.hits, errors: b.errors
+  }));
+  const fingerprint = JSON.stringify({
+    seed: seed >>> 0, bots: specs.map(s => s.id),
+    winner: winner ? winner.id : null, ticks: ticksRun, reason, finalState
+  });
+  return {
+    seed: seed >>> 0,
+    bots: specs.map(s => ({ id: s.id, name: s.name, color: s.color })),
+    winner: winner ? winner.id : null,
+    winnerName: winner ? winner.name : 'Draw',
+    winnerIndex: winner ? winner.index : -1,
+    ticks: ticksRun, reason,
+    hash: fnv1a(fingerprint),
+    fingerprint,
+    finalHp: finalState.map(f => f.hp),
+    stats: finalState,
+    frames
+  };
+}
+
+/* ---------------- Preset matches (16) ---------------- */
+const PRESETS = [
+  { title: 'Opening Clash',    a: 'hunter',    b: 'sniper',    seed: 101 },
+  { title: 'Centre Hold',      a: 'guardian',  b: 'hunter',    seed: 202 },
+  { title: 'Feint & Burst',    a: 'trickster', b: 'sniper',    seed: 303 },
+  { title: 'Mirror Hunters',   a: 'hunter',    b: 'hunter',    seed: 404 },
+  { title: 'Long Game',        a: 'sniper',    b: 'guardian',  seed: 505 },
+  { title: 'Chaos Theory',     a: 'trickster', b: 'trickster', seed: 606 },
+  { title: 'Shield vs Spear',  a: 'guardian',  b: 'sniper',    seed: 707 },
+  { title: 'Point Blank',      a: 'hunter',    b: 'trickster', seed: 808 },
+  { title: 'Patient Angles',   a: 'sniper',    b: 'sniper',    seed: 909 },
+  { title: 'Wall of Blue',     a: 'guardian',  b: 'guardian',  seed: 1111 },
+  { title: 'Rematch: Hunt',    a: 'sniper',    b: 'hunter',    seed: 1212 },
+  { title: 'Rematch: Hold',    a: 'hunter',    b: 'guardian',  seed: 1313 },
+  { title: 'Rematch: Feint',   a: 'sniper',    b: 'trickster', seed: 1414 },
+  { title: 'Rematch: Chaos',   a: 'trickster', b: 'hunter',    seed: 1515 },
+  { title: 'Semifinal Preview',a: 'guardian',  b: 'trickster', seed: 1616 },
+  { title: 'Grand Final Seed', a: 'hunter',    b: 'sniper',    seed: 2026 }
+];
+
+/* ---------------- Tournament ----------------
+   8 entrants: each strategy enters as Alpha and Beta.
+   Bracket seeds derive from the tournament seed => reproducible. */
+function runTournament(seed) {
+  const entrants = [];
+  for (const id of BUILTIN_IDS) {
+    entrants.push({ key: id + '-alpha', botId: id, label: STRATEGIES[id].name + ' α' });
+    entrants.push({ key: id + '-beta',  botId: id, label: STRATEGIES[id].name + ' β' });
+  }
+  // Deterministic shuffle from the tournament seed.
+  const rng = mulberry32((seed >>> 0) || 1);
+  for (let i = entrants.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [entrants[i], entrants[j]] = [entrants[j], entrants[i]];
+  }
+  const rounds = [];
+  let current = entrants, roundNo = 0;
+  while (current.length > 1) {
+    const matches = [], next = [];
+    for (let i = 0; i < current.length; i += 2) {
+      const A = current[i], B = current[i + 1];
+      const matchSeed = ((seed >>> 0) + roundNo * 100003 + i * 1009) >>> 0;
+      const result = runMatch(matchSeed, [A.botId, B.botId]);
+      // Draws advance the higher-HP bot, then A — always deterministic.
+      let advancer;
+      if (result.winnerIndex === 0) advancer = A;
+      else if (result.winnerIndex === 1) advancer = B;
+      else advancer = result.finalHp[0] >= result.finalHp[1] ? A : B;
+      matches.push({ a: A, b: B, seed: matchSeed, result, advancer });
+      next.push(advancer);
+    }
+    rounds.push({ name: current.length === 8 ? 'Quarterfinals'
+      : current.length === 4 ? 'Semifinals' : 'Final', matches });
+    current = next; roundNo++;
+  }
+  return { seed: seed >>> 0, entrants, rounds, champion: current[0] };
+}
+
+/* Public API (also used by automated checks). */
+const BotArena = {
+  ARENA, STRATEGIES, BUILTIN_IDS, PRESETS,
+  runMatch, runTournament, compileCustomBot, mulberry32, fnv1a,
+  version: '1.0.0'
+};
+if (typeof window !== 'undefined') window.BotArena = BotArena;
+if (typeof module !== 'undefined' && module.exports) module.exports = BotArena;
+</script>
+
+<script>
+'use strict';
+/* ================================================================
+   UI layer — rendering + replay. All simulation lives in the
+   engine above; the UI only plays back precomputed frames, which
+   is what makes scrubbing/stepping exact.
+   ================================================================ */
+(function initUI() {
+  if (typeof document === 'undefined') return;
+  const $ = id => document.getElementById(id);
+  const canvas = $('arena'), ctx = canvas.getContext('2d');
+  const state = {
+    result: null, title: '', tick: 0, playing: false,
+    speed: 1, raf: null, lastTs: 0, carry: 0
+  };
+  const TICKS_PER_SECOND = 30;
+
+  /* ----- populate selects ----- */
+  function fillSelect(sel, selected) {
+    sel.innerHTML = '';
+    for (const id of BotArena.BUILTIN_IDS) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = BotArena.STRATEGIES[id].name;
+      if (id === selected) o.selected = true;
+      sel.appendChild(o);
+    }
+  }
+  fillSelect($('selA'), 'hunter');
+  fillSelect($('selB'), 'sniper');
+  fillSelect($('selCustomOpp'), 'guardian');
+
+  /* ----- preset buttons ----- */
+  const presetsEl = $('presets');
+  BotArena.PRESETS.forEach((p, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'preset';
+    btn.innerHTML = '<b>' + (i + 1) + '. ' + p.title + '</b><span>' +
+      BotArena.STRATEGIES[p.a].name + ' vs ' + BotArena.STRATEGIES[p.b].name +
+      ' · seed ' + p.seed + '</span>';
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.preset').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      loadMatch(BotArena.runMatch(p.seed, [p.a, p.b]), p.title);
+      play();
+    });
+    presetsEl.appendChild(btn);
+  });
+
+  /* ----- rendering ----- */
+  function draw(frame) {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    // Floor grid + centre ring.
+    ctx.strokeStyle = 'rgba(80,110,180,0.16)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(56,225,198,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 92, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56,225,198,0.6)'; ctx.fill();
+    if (!frame) {
+      ctx.fillStyle = '#93a5c9';
+      ctx.font = '600 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Pick a preset match or run a duel ⚔', W / 2, H / 2 - 8);
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillText('Every match is precomputed tick-by-tick, then replayed here.', W / 2, H / 2 + 24);
+      return;
+    }
+    // Bullets.
+    for (const bl of frame.bullets) {
+      const owner = frame.bots[bl.owner];
+      ctx.beginPath();
+      ctx.arc(bl.x, bl.y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = owner ? owner.color : '#fff';
+      ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+      ctx.fill(); ctx.shadowBlur = 0;
+    }
+    // Bots: hull, direction wedge, barrel, name + HP arc.
+    for (const bot of frame.bots) {
+      ctx.save();
+      ctx.translate(bot.x, bot.y);
+      if (!bot.alive) ctx.globalAlpha = 0.35;
+      ctx.shadowColor = bot.color; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fillStyle = '#101c38'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = bot.color; ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.rotate(bot.angle);
+      ctx.beginPath(); // barrel
+      ctx.moveTo(8, -4); ctx.lineTo(26, -4); ctx.lineTo(26, 4); ctx.lineTo(8, 4);
+      ctx.closePath(); ctx.fillStyle = bot.color; ctx.fill();
+      ctx.beginPath(); // eye
+      ctx.arc(4, 0, 5, 0, Math.PI * 2); ctx.fillStyle = '#e8eefc'; ctx.fill();
+      ctx.restore();
+      // Name + HP bar above the bot.
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e8eefc';
+      ctx.fillText(bot.name + (bot.alive ? '' : ' ✕'), bot.x, bot.y - 34);
+      ctx.fillStyle = 'rgba(10,18,36,0.85)';
+      ctx.fillRect(bot.x - 26, bot.y - 30, 52, 6);
+      ctx.fillStyle = bot.hp > 35 ? '#52e39a' : '#ff5d73';
+      ctx.fillRect(bot.x - 26, bot.y - 30, 52 * Math.max(0, bot.hp) / 100, 6);
+    }
+  }
+
+  function renderCombatants(frame) {
+    const el = $('combatants');
+    if (!state.result) {
+      el.innerHTML = BotArena.BUILTIN_IDS.map(id => {
+        const s = BotArena.STRATEGIES[id];
+        return '<div class="botrow"><span class="dot" style="background:' + s.color +
+          ';color:' + s.color + '"></span><div><div class="name">' + s.name +
+          '</div><div class="desc">' + s.desc + '</div></div></div>';
+      }).join('');
+      return;
+    }
+    el.innerHTML = frame.bots.map((bot, i) => {
+      const st = state.result.stats[i];
+      return '<div class="botrow"><span class="dot" style="background:' + bot.color +
+        ';color:' + bot.color + '"></span><div style="flex:1;min-width:0">' +
+        '<div class="name">' + bot.name + (bot.alive ? '' : ' ✕ down') + '</div>' +
+        '<div class="hpbar"><i style="width:' + Math.max(0, bot.hp) + '%"></i></div>' +
+        '<div class="desc">shots ' + st.shots + ' · hits ' + st.hits +
+        (st.errors ? ' · errors ' + st.errors : '') + '</div></div>' +
+        '<span class="hpnum">' + bot.hp + ' HP</span></div>';
+    }).join('');
+  }
+
+  function showResult() {
+    const r = state.result, el = $('result');
+    if (!r) { el.className = 'result'; el.innerHTML = ''; return; }
+    const reasonText = {
+      'knockout': 'by knockout', 'double-ko': 'double knockout',
+      'timeout-hp': 'on remaining HP at timeout', 'draw': 'dead even at timeout'
+    }[r.reason] || r.reason;
+    el.className = 'result show';
+    el.innerHTML = '🏁 <b>' + r.winnerName + '</b> wins ' + reasonText +
+      ' in <b>' + r.ticks + ' ticks</b> · final HP ' + r.finalHp.join(' vs ') +
+      ' · seed <code>' + r.seed + '</code> · result hash <code>' + r.hash + '</code>' +
+      '<br><span style="color:var(--muted)">Same seed + same bots always reproduces this hash.</span>';
+  }
+
+  /* ----- replay transport ----- */
+  function setTick(t) {
+    if (!state.result) return;
+    state.tick = Math.max(0, Math.min(state.result.frames.length - 1, Math.round(t)));
+    const frame = state.result.frames[state.tick];
+    draw(frame);
+    renderCombatants(frame);
+    $('scrub').max = state.result.frames.length - 1;
+    $('scrub').value = state.tick;
+    $('tickRead').textContent = 'tick ' + state.tick + ' / ' + (state.result.frames.length - 1);
+  }
+  function loadMatch(result, title) {
+    pause();
+    state.result = result; state.title = title || '';
+    $('matchTitle').textContent = (title ? title + ' · ' : '') +
+      result.bots.map(b => b.name).join(' vs ') + ' · seed ' + result.seed;
+    showResult();
+    setTick(0);
+  }
+  function play() {
+    if (!state.result) return;
+    if (state.tick >= state.result.frames.length - 1) setTick(0);
+    state.playing = true;
+    $('btnPlay').textContent = '⏸ Pause';
+    state.lastTs = 0; state.carry = 0;
+    cancelAnimationFrame(state.raf);
+    state.raf = requestAnimationFrame(stepFrame);
+  }
+  function pause() {
+    state.playing = false;
+    $('btnPlay').textContent = '▶ Play';
+    cancelAnimationFrame(state.raf);
+  }
+  function stepFrame(ts) {
+    if (!state.playing) return;
+    if (!state.lastTs) state.lastTs = ts;
+    const dt = (ts - state.lastTs) / 1000;
+    state.lastTs = ts;
+    state.carry += dt * TICKS_PER_SECOND * state.speed;
+    const advance = Math.floor(state.carry);
+    if (advance > 0) {
+      state.carry -= advance;
+      const next = state.tick + advance;
+      if (next >= state.result.frames.length - 1) { setTick(state.result.frames.length - 1); pause(); return; }
+      setTick(next);
+    }
+    state.raf = requestAnimationFrame(stepFrame);
+  }
+  $('btnPlay').addEventListener('click', () => state.playing ? pause() : play());
+  $('btnStep').addEventListener('click', () => { pause(); setTick(state.tick + 1); });
+  $('btnStepBack').addEventListener('click', () => { pause(); setTick(state.tick - 1); });
+  $('btnRestart').addEventListener('click', () => { pause(); setTick(0); });
+  $('speed').addEventListener('change', e => { state.speed = parseFloat(e.target.value) || 1; });
+  $('scrub').addEventListener('input', e => { pause(); setTick(parseInt(e.target.value, 10) || 0); });
+  document.addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); state.playing ? pause() : play(); }
+    else if (e.key === 'ArrowRight') { pause(); setTick(state.tick + 1); }
+    else if (e.key === 'ArrowLeft') { pause(); setTick(state.tick - 1); }
+    else if (e.key === 'r' || e.key === 'R') { pause(); setTick(0); }
+  });
+
+  /* ----- custom duel + determinism check ----- */
+  $('btnDuel').addEventListener('click', () => {
+    document.querySelectorAll('.preset').forEach(el => el.classList.remove('active'));
+    const seed = Math.abs(parseInt($('seed').value, 10) || 0);
+    loadMatch(BotArena.runMatch(seed, [$('selA').value, $('selB').value]), 'Custom duel');
+    play();
+  });
+  $('btnVerify').addEventListener('click', () => {
+    if (!state.result) return;
+    const r = state.result;
+    // Only built-in duels can be re-run from ids alone.
+    const ids = r.bots.map(b => b.id);
+    if (!ids.every(id => BotArena.STRATEGIES[id])) {
+      $('result').innerHTML += '<br>ℹ️ Custom-bot matches: re-run the custom bot with the same seed to verify.';
+      return;
+    }
+    const again = BotArena.runMatch(r.seed, ids);
+    const same = again.hash === r.hash && again.fingerprint === r.fingerprint;
+    $('result').innerHTML += '<br>' + (same
+      ? '✅ Determinism verified: re-run produced the identical fingerprint <code>' + again.hash + '</code>.'
+      : '❌ Mismatch! Re-run hash <code>' + again.hash + '</code> differs.');
+  });
+
+  /* ----- custom bot ----- */
+  $('btnCustom').addEventListener('click', () => {
+    const status = $('customStatus');
+    try {
+      const decide = BotArena.compileCustomBot($('customCode').value);
+      const seed = Math.abs(parseInt($('customSeed').value, 10) || 0);
+      const result = BotArena.runMatch(seed, [
+        { id: 'custom', name: 'Your Bot', color: '#c792ff', decide, custom: true },
+        $('selCustomOpp').value
+      ]);
+      status.className = 'ok';
+      status.textContent = '✅ Custom bot compiled and ran in the sandbox. ' +
+        'Winner: ' + result.winnerName + ' · hash ' + result.hash +
+        (result.stats[0].errors ? ' · bot errors: ' + result.stats[0].errors : '');
+      loadMatch(result, 'Custom bot duel');
+      play();
+    } catch (err) {
+      status.className = 'error';
+      status.textContent = '❌ ' + (err && err.message ? err.message : String(err));
+    }
+  });
+
+  /* ----- tournament ----- */
+  $('btnTourney').addEventListener('click', () => {
+    const seed = Math.abs(parseInt($('tourneySeed').value, 10) || 0);
+    const t = BotArena.runTournament(seed);
+    const bracket = $('bracket');
+    bracket.innerHTML = '';
+    for (const round of t.rounds) {
+      const col = document.createElement('div');
+      col.className = 'round';
+      col.innerHTML = '<h3>' + round.name + '</h3>';
+      for (const m of round.matches) {
+        const div = document.createElement('div');
+        div.className = 'match';
+        div.title = 'Click to replay this match';
+        div.style.cursor = 'pointer';
+        const line = (entrant, idx) => {
+          const won = m.advancer === entrant;
+          return '<div class="' + (won ? 'win' : 'lose') + '">' +
+            (won ? '▸ ' : '&nbsp;&nbsp;') + entrant.label +
+            ' <span style="color:var(--muted)">(' + m.result.finalHp[idx] + ' HP)</span></div>';
+        };
+        div.innerHTML = line(m.a, 0) + line(m.b, 1) +
+          '<div style="color:var(--muted);font-size:12px">' + m.result.ticks +
+          ' ticks · #' + m.result.hash + '</div>';
+        div.addEventListener('click', () => {
+          loadMatch(m.result, round.name + ': ' + m.a.label + ' vs ' + m.b.label);
+          play();
+          canvas.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        col.appendChild(div);
+      }
+      bracket.appendChild(col);
+    }
+    $('champion').innerHTML = '🏆 Champion: <b>' + t.champion.label +
+      '</b> <span style="color:var(--muted)">(tournament seed ' + t.seed +
+      ' — same seed, same bracket, every time)</span>';
+  });
+
+  /* ----- first paint: load preset #1 paused at tick 0 ----- */
+  const first = BotArena.PRESETS[0];
+  document.querySelector('.preset').classList.add('active');
+  loadMatch(BotArena.runMatch(first.seed, [first.a, first.b]), first.title);
+})();
+</script>
+</body>
+</html>

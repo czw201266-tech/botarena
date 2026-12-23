@@ -1,6 +1,6 @@
 # BotArena — Replayable Duel Arena for Autonomous Bots
 
-A single-file, zero-dependency web app: open `index.html` in any modern browser.
+A single-file, zero-dependency web app: open `game/index.html` in any modern browser.
 No build step, no network requests, no external assets.
 
 ## What it does
@@ -88,8 +88,14 @@ which is exactly what the replay UI draws.
 
 ## Files
 
-- `index.html` — the entire app (markup, styles, engine, UI).
+- `game/index.html` — the entire app (markup, styles, engine, UI).
+- `main.ts` — the entry program: copies `game/` and `screenshots/` to the
+  output directory and writes `dossier.json` with the vendored library.
+- `vendor/makefun-game.ts` — make.fun's game library (`buildDossier`).
+- `screenshots/` — real captures of the running app (arena, replay, presets,
+  tournament).
 - `README.md` — this file.
+- `LICENSE` — MIT.
 
 ## make.fun bounty
 
