@@ -90,3 +90,11 @@ which is exactly what the replay UI draws.
 
 - `index.html` — the entire app (markup, styles, engine, UI).
 - `README.md` — this file.
+
+## make.fun bounty
+
+[![make.fun](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b.svg)](https://make.fun/bounty/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b)
+![rank](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b/czw201266-tech/botarena/rank.svg)
+![reward](https://make.fun/badge/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b/czw201266-tech/botarena/reward.svg)
+
+Bounty page: https://make.fun/bounty/u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b
